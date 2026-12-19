@@ -1,4 +1,5 @@
 import 'package:contacts_manager_app/core/constants/ui_constants.dart';
+import 'package:contacts_manager_app/core/router/app_routes.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_states.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_view_model.dart';
@@ -9,6 +10,7 @@ import 'package:contacts_manager_app/features/contacts/presentation/views/widget
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_status_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 /// The contacts page. Expects a [ContactsViewModel] above it in the tree
 /// (provided by `ContactsScreen`, or by a test).
@@ -82,6 +84,12 @@ class ContactsView extends StatelessWidget {
                     onRetryLoadMore: () => viewModel.doIntent(
                       LoadMoreContactsEvent(isRetry: true),
                     ),
+                    onContactTap: (contact) {
+                      final id = contact.id;
+                      if (id != null) {
+                        context.push(AppRoutes.contactDetailsPath(id));
+                      }
+                    },
                   );
                 },
               ),

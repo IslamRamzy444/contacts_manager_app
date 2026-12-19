@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/local/contacts_local_data_source_contract.dart';
@@ -26,6 +27,8 @@ void main() {
     message: 'Connection error',
     isNetworkError: true,
   );
+
+  setUpAll(() => registerFallbackValue(<UserDto>[]));
 
   setUp(() {
     remote = MockRemoteDataSource();
@@ -178,6 +181,74 @@ void main() {
       final response = await repo.getLocalContacts(skip: 0, limit: 20);
 
       expect(response, isA<ErrorResponse<GetContactsEntity>>());
+    });
+  });
+
+  group('getContactById', () {
+    test('a saved contact is returned without touching the network', () async {
+      when(() => local.getContactById(1)).thenAnswer(
+        (_) async => SuccessResponse<UserDto?>(data: buildUserDto(1)),
+      );
+
+      final response = await repo.getContactById(1);
+
+      expect(response, isA<SuccessResponse<UserEntity>>());
+      expect((response as SuccessResponse<UserEntity>).data.id, 1);
+      verifyZeroInteractions(remote);
+    });
+
+    test('an unknown contact is fetched, saved and returned', () async {
+      final fromServer = buildUserDto(9, firstName: 'Fetched');
+      when(() => local.getContactById(9)).thenAnswer(
+        (_) async => SuccessResponse<UserDto?>(data: null),
+      );
+      when(() => remote.getContactById(9)).thenAnswer(
+        (_) async => SuccessResponse<UserDto>(data: fromServer),
+      );
+      when(() => local.upsertRemoteContacts([fromServer])).thenAnswer(
+        (_) async => SuccessResponse<List<UserDto>>(data: [fromServer]),
+      );
+
+      final response = await repo.getContactById(9);
+
+      expect((response as SuccessResponse<UserEntity>).data.firstName, 'Fetched');
+      verify(() => local.upsertRemoteContacts([fromServer])).called(1);
+    });
+
+    test('unknown contact while offline returns the network error', () async {
+      when(() => local.getContactById(9)).thenAnswer(
+        (_) async => SuccessResponse<UserDto?>(data: null),
+      );
+      when(() => remote.getContactById(9)).thenAnswer(
+        (_) async => ErrorResponse<UserDto>(error: offlineError),
+      );
+
+      final response = await repo.getContactById(9);
+
+      expect(response, isA<ErrorResponse<UserEntity>>());
+      verifyNever(() => local.upsertRemoteContacts(any()));
+    });
+
+    test('an unreadable local record falls back to the server', () async {
+      final fromServer = buildUserDto(2);
+      when(() => local.getContactById(2)).thenAnswer(
+        (_) async => ErrorResponse<UserDto?>(
+          error: const LocalException(message: 'corrupt'),
+        ),
+      );
+      when(() => remote.getContactById(2)).thenAnswer(
+        (_) async => SuccessResponse<UserDto>(data: fromServer),
+      );
+      when(() => local.upsertRemoteContacts([fromServer])).thenAnswer(
+        (_) async => ErrorResponse<List<UserDto>>(
+          error: const LocalException(message: 'disk full'),
+        ),
+      );
+
+      final response = await repo.getContactById(2);
+
+      // A failed save must not hide a contact we already downloaded.
+      expect((response as SuccessResponse<UserEntity>).data.id, 2);
     });
   });
 }

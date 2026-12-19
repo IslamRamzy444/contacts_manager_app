@@ -3,6 +3,7 @@ import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/api/api_client/contacts_api_client.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/remote/contacts_remote_data_source_contract.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
+import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'package:injectable/injectable.dart';
 
 @Injectable(as: ContactsRemoteDataSourceContract)
@@ -39,6 +40,16 @@ class ContactsRemoteDataSourceImpl implements ContactsRemoteDataSourceContract {
       return ErrorResponse<GetContactsResponse>(
         error: RemoteException.fromDioError(e),
       );
+    }
+  }
+
+  @override
+  Future<BaseResponse<UserDto>> getContactById(int id) async {
+    try {
+      final response = await _apiClient.getContactById(id);
+      return SuccessResponse<UserDto>(data: response);
+    } catch (e) {
+      return ErrorResponse<UserDto>(error: RemoteException.fromDioError(e));
     }
   }
 }
