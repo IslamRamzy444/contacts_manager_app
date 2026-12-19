@@ -13,7 +13,14 @@ class RemoteException extends AppException {
   /// timeouts) rather than by the server answering with an error.
   final bool isNetworkError;
 
-  const RemoteException({required super.message, this.isNetworkError = false});
+  /// HTTP status of a server answer (null for connectivity failures).
+  final int? statusCode;
+
+  const RemoteException({
+    required super.message,
+    this.isNetworkError = false,
+    this.statusCode,
+  });
   factory RemoteException.fromDioError(Object e) {
     if (e is DioException) {
       switch (e.type) {
@@ -65,11 +72,11 @@ class RemoteException extends AppException {
               ? 'Bad response ($status): $serverMessage'
               : 'Bad response ($status)';
 
-          return RemoteException(message: msg);
+          return RemoteException(message: msg, statusCode: status);
       }
     }
     if (e is TypeError) {
-      // غالبًا الرد جه ناقص (data = null).
+      
       return const RemoteException(message: 'Unexpected response from server');
     }
     return RemoteException(message: 'Unexpected error: ${e.toString()}');
@@ -78,4 +85,9 @@ class RemoteException extends AppException {
 
 class LocalException extends AppException {
   const LocalException({required super.message});
+}
+
+/// The contact exists on this device but was deleted by the user.
+class ContactDeletedException extends LocalException {
+  const ContactDeletedException() : super(message: 'This contact was deleted.');
 }

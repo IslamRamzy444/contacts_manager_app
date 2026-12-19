@@ -28,4 +28,9 @@ abstract class ContactsApiClient {
 
   @GET(ApiEndPoints.userById)
   Future<UserDto> getContactById(@Path('id') int id);
+
+  /// dummyjson answers 200 with the user flagged `isDeleted` but does not
+  /// actually remove it, so the answer body is not used.
+  @DELETE(ApiEndPoints.userById)
+  Future<void> deleteContact(@Path('id') int id);
 }

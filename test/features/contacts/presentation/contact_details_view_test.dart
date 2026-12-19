@@ -5,6 +5,7 @@ import 'package:contacts_manager_app/core/theme/app_theme.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/address_entity.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/company_entity.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
+import 'package:contacts_manager_app/features/contacts/domain/use_cases/delete_contact_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/domain/use_cases/get_contact_by_id_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contact_details_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contact_details_view_model.dart';
@@ -16,13 +17,18 @@ import 'package:mocktail/mocktail.dart';
 
 class MockGetContactByIdUseCase extends Mock implements GetContactByIdUseCase {}
 
+class MockDeleteContactUseCase extends Mock implements DeleteContactUseCase {}
+
 void main() {
   late MockGetContactByIdUseCase getContactById;
   late ContactDetailsViewModel viewModel;
 
   setUp(() {
     getContactById = MockGetContactByIdUseCase();
-    viewModel = ContactDetailsViewModel(getContactById);
+    viewModel = ContactDetailsViewModel(
+      getContactById,
+      MockDeleteContactUseCase(),
+    );
   });
 
   tearDown(() => viewModel.close());

@@ -2,6 +2,7 @@ import 'package:contacts_manager_app/features/contacts/domain/entities/user_enti
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/local/contacts_local_data_source_contract.dart';
+import 'package:contacts_manager_app/features/contacts/data/data_sources/local/sync_queue_local_data_source_contract.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/remote/contacts_remote_data_source_contract.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
@@ -11,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../helpers/contact_fixtures.dart';
+import '../../../helpers/fakes.dart';
 
 class MockRemoteDataSource extends Mock
     implements ContactsRemoteDataSourceContract {}
@@ -18,9 +20,14 @@ class MockRemoteDataSource extends Mock
 class MockLocalDataSource extends Mock
     implements ContactsLocalDataSourceContract {}
 
+class MockSyncQueue extends Mock
+    implements SyncQueueLocalDataSourceContract {}
+
 void main() {
   late MockRemoteDataSource remote;
   late MockLocalDataSource local;
+  late MockSyncQueue syncQueue;
+  late FakeClock clock;
   late ContactsRepoImpl repo;
 
   const offlineError = RemoteException(
@@ -33,7 +40,9 @@ void main() {
   setUp(() {
     remote = MockRemoteDataSource();
     local = MockLocalDataSource();
-    repo = ContactsRepoImpl(remote, local);
+    syncQueue = MockSyncQueue();
+    clock = FakeClock();
+    repo = ContactsRepoImpl(remote, local, syncQueue, clock);
   });
 
   GetContactsEntity pageOf(BaseResponse<GetContactsEntity> response) {
@@ -249,6 +258,89 @@ void main() {
 
       // A failed save must not hide a contact we already downloaded.
       expect((response as SuccessResponse<UserEntity>).data.id, 2);
+    });
+  });
+
+  group('getContactById for a deleted contact', () {
+    test('is an error and never asks the server (no resurrection)', () async {
+      when(() => local.getContactById(3)).thenAnswer(
+        (_) async =>
+            ErrorResponse<UserDto?>(error: const ContactDeletedException()),
+      );
+
+      final response = await repo.getContactById(3);
+
+      expect(response, isA<ErrorResponse<UserEntity>>());
+      expect(
+        (response as ErrorResponse<UserEntity>).error,
+        isA<ContactDeletedException>(),
+      );
+      verifyZeroInteractions(remote);
+    });
+  });
+
+  group('deleteContact', () {
+    test('queues the deletion, then hides the contact', () async {
+      when(() => syncQueue.enqueueDelete(5, now: clock.now())).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+      when(() => local.markContactDeleted(5)).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+
+      final response = await repo.deleteContact(5);
+
+      expect(response, isA<SuccessResponse<void>>());
+      verifyInOrder([
+        () => syncQueue.enqueueDelete(5, now: clock.now()),
+        () => local.markContactDeleted(5),
+      ]);
+      verifyZeroInteractions(remote);
+    });
+
+    test('works offline: nothing is sent to the server', () async {
+      when(() => syncQueue.enqueueDelete(5, now: clock.now())).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+      when(() => local.markContactDeleted(5)).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+
+      await repo.deleteContact(5);
+
+      verifyNever(() => remote.deleteContact(any()));
+    });
+
+    test('a queue failure leaves the contact visible', () async {
+      when(() => syncQueue.enqueueDelete(5, now: clock.now())).thenAnswer(
+        (_) async => ErrorResponse<void>(
+          error: const LocalException(message: 'disk full'),
+        ),
+      );
+
+      final response = await repo.deleteContact(5);
+
+      expect(response, isA<ErrorResponse<void>>());
+      verifyNever(() => local.markContactDeleted(any()));
+    });
+
+    test('if hiding fails the queued deletion is taken back', () async {
+      when(() => syncQueue.enqueueDelete(5, now: clock.now())).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+      when(() => local.markContactDeleted(5)).thenAnswer(
+        (_) async => ErrorResponse<void>(
+          error: const LocalException(message: 'Contact not found'),
+        ),
+      );
+      when(() => syncQueue.removeOperation(5)).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+
+      final response = await repo.deleteContact(5);
+
+      expect(response, isA<ErrorResponse<void>>());
+      verify(() => syncQueue.removeOperation(5)).called(1);
     });
   });
 }

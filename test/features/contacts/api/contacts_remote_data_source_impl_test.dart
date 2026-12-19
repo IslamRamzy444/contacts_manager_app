@@ -130,4 +130,44 @@ void main() {
       expect(error.isNetworkError, isTrue);
     });
   });
+
+  group('deleteContact', () {
+    test('returns a SuccessResponse when the server accepts it', () async {
+      when(() => apiClient.deleteContact(3)).thenAnswer((_) async {});
+
+      final result = await dataSource.deleteContact(3);
+
+      expect(result, isA<SuccessResponse<void>>());
+    });
+
+    test('keeps the HTTP status so a 404 can be told apart', () async {
+      when(() => apiClient.deleteContact(3)).thenAnswer(
+        (_) async => throw DioException(
+          requestOptions: RequestOptions(path: 'users/3'),
+          type: DioExceptionType.badResponse,
+          response: Response(
+            requestOptions: RequestOptions(path: 'users/3'),
+            statusCode: 404,
+          ),
+        ),
+      );
+
+      final result = await dataSource.deleteContact(3);
+
+      final error = (result as ErrorResponse<void>).error as RemoteException;
+      expect(error.statusCode, 404);
+      expect(error.isNetworkError, isFalse);
+    });
+
+    test('a dropped connection is a network error', () async {
+      when(
+        () => apiClient.deleteContact(3),
+      ).thenAnswer((_) async => throw connectionError());
+
+      final result = await dataSource.deleteContact(3);
+
+      final error = (result as ErrorResponse<void>).error as RemoteException;
+      expect(error.isNetworkError, isTrue);
+    });
+  });
 }

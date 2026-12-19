@@ -27,6 +27,25 @@ abstract class UiConstants {
   static const String jobTitleLabel = 'Job title';
   static const String departmentLabel = 'Department';
 
+  // Delete
+  static const String deleteContactTooltip = 'Delete contact';
+  static const String deleteDialogTitle = 'Delete contact?';
+  static String deleteDialogMessage(String name) =>
+      '"$name" will be removed from your contacts.';
+  static const String cancel = 'Cancel';
+  static const String delete = 'Delete';
+  static const String contactDeleted = 'Contact deleted';
+  static const String deleteFailed =
+      "Couldn't delete the contact. Please try again.";
+
+  // Sync status
+  static String pendingChanges(int count) => count == 1
+      ? '1 change waiting to sync'
+      : '$count changes waiting to sync';
+  static String failedChanges(int count) => count == 1
+      ? "1 change couldn't be synced"
+      : "$count changes couldn't be synced";
+
   // Error / offline
   static const String noConnectionTitle = 'No internet connection';
   static const String noConnectionMessage =

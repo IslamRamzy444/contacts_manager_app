@@ -10,6 +10,7 @@ import 'package:contacts_manager_app/features/contacts/domain/use_cases/fetch_co
 import 'package:contacts_manager_app/features/contacts/domain/use_cases/get_local_contacts_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_view_model.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/view_model/sync_status_view_model.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contact_card.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_view.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../helpers/contact_fixtures.dart';
+import '../../../helpers/sync_status_test_helpers.dart';
 
 class MockGetLocalContactsUseCase extends Mock
     implements GetLocalContactsUseCase {}
@@ -28,6 +30,7 @@ void main() {
   late MockGetLocalContactsUseCase getLocal;
   late MockFetchContactsUseCase fetch;
   late ContactsViewModel viewModel;
+  late SyncStatusViewModel syncViewModel;
 
   const pageSize = ContactsViewModel.pageSize;
   const offlineError = RemoteException(
@@ -39,9 +42,13 @@ void main() {
     getLocal = MockGetLocalContactsUseCase();
     fetch = MockFetchContactsUseCase();
     viewModel = ContactsViewModel(getLocal, fetch);
+    syncViewModel = buildSyncStatusViewModel();
   });
 
-  tearDown(() => viewModel.close());
+  tearDown(() async {
+    await viewModel.close();
+    await syncViewModel.close();
+  });
 
   void stubLocal(List<UserEntity> users, {String query = ''}) {
     when(
@@ -84,8 +91,11 @@ void main() {
           ).copyWith(textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
-        home: BlocProvider<ContactsViewModel>.value(
-          value: viewModel,
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider<ContactsViewModel>.value(value: viewModel),
+            BlocProvider<SyncStatusViewModel>.value(value: syncViewModel),
+          ],
           child: const ContactsView(),
         ),
       ),

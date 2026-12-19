@@ -243,10 +243,16 @@ void main() {
     test('stops when the server has no more contacts', () async {
       await loadFirstPage();
       stubFetch(
-        buildPage(buildUserEntities(21, 25), total: 45, skip: pageSize),
+        buildPage(buildUserEntities(21, 20), total: 45, skip: pageSize),
         skip: pageSize,
       );
+      await viewModel.doIntent(LoadMoreContactsEvent());
+      expect(viewModel.state.hasMore, isTrue);
 
+      stubFetch(
+        buildPage(buildUserEntities(41, 5), total: 45, skip: 40),
+        skip: 40,
+      );
       await viewModel.doIntent(LoadMoreContactsEvent());
 
       expect(viewModel.state.contacts, hasLength(45));
@@ -405,6 +411,74 @@ void main() {
 
       expect(viewModel.state.query, isEmpty);
       expect(viewModel.state.contacts, hasLength(pageSize));
+    });
+  });
+
+  // ---- deleted contacts -----------------------------------------------------
+
+  group('deleted contacts', () {
+    test('the row is removed at once', () async {
+      await loadFirstPage();
+
+      await viewModel.doIntent(ContactDeletedEvent(3));
+
+      expect(viewModel.state.contacts, hasLength(pageSize - 1));
+      expect(ids(viewModel.state), isNot(contains(3)));
+    });
+
+    test('the next page still starts at the server position', () async {
+      await loadFirstPage();
+      await viewModel.doIntent(ContactDeletedEvent(3));
+      // 19 rows are shown, but the server position of the next page is 20.
+      stubFetch(
+        buildPage(buildUserEntities(21, 20), total: 45, skip: pageSize),
+        skip: pageSize,
+      );
+
+      await viewModel.doIntent(LoadMoreContactsEvent());
+
+      verify(
+        () => fetch.call(skip: pageSize, limit: pageSize, query: ''),
+      ).called(1);
+      expect(viewModel.state.contacts, hasLength(39));
+    });
+
+    test('deleting an id that is not shown changes nothing', () async {
+      await loadFirstPage();
+
+      await viewModel.doIntent(ContactDeletedEvent(999));
+
+      expect(viewModel.state.contacts, hasLength(pageSize));
+    });
+
+    test('removing the last shown row reloads when the server has more', () async {
+      stubLocalEmpty();
+      stubFetch(buildPage(buildUserEntities(1, 1), total: 45));
+      await viewModel.doIntent(LoadContactsEvent());
+      stubFetch(buildPage(buildUserEntities(2, 3), total: 45));
+
+      await viewModel.doIntent(ContactDeletedEvent(1));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(ids(viewModel.state), [2, 3, 4]);
+    });
+
+    test('a page made only of deleted contacts moves on to the next one', () async {
+      await loadFirstPage();
+      // Server positions 20-39 were all deleted here: an empty page.
+      stubFetch(
+        buildPage(const [], total: 45, skip: pageSize),
+        skip: pageSize,
+      );
+      stubFetch(
+        buildPage(buildUserEntities(41, 5), total: 45, skip: 40),
+        skip: 40,
+      );
+
+      await viewModel.doIntent(LoadMoreContactsEvent());
+
+      expect(viewModel.state.contacts, hasLength(25));
+      expect(viewModel.state.hasMore, isFalse);
     });
   });
 }

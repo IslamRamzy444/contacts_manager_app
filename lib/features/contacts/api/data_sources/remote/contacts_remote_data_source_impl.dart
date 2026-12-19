@@ -52,4 +52,14 @@ class ContactsRemoteDataSourceImpl implements ContactsRemoteDataSourceContract {
       return ErrorResponse<UserDto>(error: RemoteException.fromDioError(e));
     }
   }
+
+  @override
+  Future<BaseResponse<void>> deleteContact(int id) async {
+    try {
+      await _apiClient.deleteContact(id);
+      return SuccessResponse<void>(data: null);
+    } catch (e) {
+      return ErrorResponse<void>(error: RemoteException.fromDioError(e));
+    }
+  }
 }

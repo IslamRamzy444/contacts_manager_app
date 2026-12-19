@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
+import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'package:contacts_manager_app/features/contacts/local/data_sources/contacts_local_data_source_impl.dart';
@@ -186,6 +187,88 @@ void main() {
       final response = await dataSource.getContactById(5);
 
       expect((response as SuccessResponse<UserDto?>).data, isNull);
+    });
+  });
+
+  group('deleting', () {
+    setUp(() async {
+      await dataSource.upsertRemoteContacts(buildUserDtos(1, 5), total: 5);
+    });
+
+    test('a deleted contact disappears from the list and from lookups', () async {
+      await dataSource.markContactDeleted(2);
+
+      final page = read(await dataSource.getContacts(skip: 0, limit: 20));
+      final byId = await dataSource.getContactById(2);
+
+      expect(page.users!.map((u) => u.id), [1, 3, 4, 5]);
+      expect(byId, isA<ErrorResponse<UserDto?>>());
+      expect(
+        (byId as ErrorResponse<UserDto?>).error,
+        isA<ContactDeletedException>(),
+      );
+    });
+
+    test('a refresh from the server does not bring it back', () async {
+      await dataSource.markContactDeleted(2);
+
+      final saved = await dataSource.upsertRemoteContacts(
+        buildUserDtos(1, 5),
+        total: 5,
+      );
+
+      final returned = (saved as SuccessResponse<List<UserDto>>).data;
+      final page = read(await dataSource.getContacts(skip: 0, limit: 20));
+      expect(returned.map((u) => u.id), [1, 3, 4, 5]);
+      expect(page.users!.map((u) => u.id), [1, 3, 4, 5]);
+    });
+
+    test('positions still count the deleted contact (matches the server)', () async {
+      await dataSource.markContactDeleted(2);
+
+      final first = read(await dataSource.getContacts(skip: 0, limit: 2));
+      final second = read(await dataSource.getContacts(skip: 2, limit: 2));
+
+      // Window [1,2] minus deleted 2 -> [1]; window [3,4] -> [3,4].
+      expect(first.users!.map((u) => u.id), [1]);
+      expect(second.users!.map((u) => u.id), [3, 4]);
+      expect(first.total, 5);
+    });
+
+    test('a deleted contact is also left out of search results', () async {
+      await dataSource.markContactDeleted(2);
+
+      final page = read(
+        await dataSource.getContacts(skip: 0, limit: 20, query: 'first2'),
+      );
+
+      expect(page.users, isEmpty);
+    });
+
+    test('deleting twice is not an error', () async {
+      await dataSource.markContactDeleted(2);
+
+      final again = await dataSource.markContactDeleted(2);
+
+      expect(again, isA<SuccessResponse<void>>());
+    });
+
+    test('deleting an unknown contact is an error', () async {
+      final response = await dataSource.markContactDeleted(999);
+
+      expect(response, isA<ErrorResponse<void>>());
+    });
+
+    test('confirming the sync keeps the tombstone but marks it synced', () async {
+      await dataSource.markContactDeleted(2);
+      final pending = ContactLocalModel.fromJsonString(contactsBox.get('2')!);
+      expect(pending.syncStatus, SyncStatus.pending);
+
+      await dataSource.confirmDeletionSynced(2);
+
+      final confirmed = ContactLocalModel.fromJsonString(contactsBox.get('2')!);
+      expect(confirmed.isDeleted, isTrue);
+      expect(confirmed.syncStatus, SyncStatus.synced);
     });
   });
 }

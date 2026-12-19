@@ -31,11 +31,20 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
   }) async {
     try {
       final normalizedQuery = _normalize(query);
-      final all = _readAll();
+      final all = _readRecords();
       final matches = normalizedQuery.isEmpty
           ? all
-          : all.where((user) => _matches(user, normalizedQuery)).toList();
-      final page = matches.skip(skip).take(limit).toList();
+          : all
+                .where((record) => _matches(record.user, normalizedQuery))
+                .toList();
+      // Window over the full list (deleted included) so positions line up
+      // with the server's, then hide the deleted ones.
+      final page = matches
+          .skip(skip)
+          .take(limit)
+          .where((record) => !record.isDeleted)
+          .map((record) => record.user)
+          .toList();
       final total = normalizedQuery.isEmpty
           ? max(matches.length, _cachedTotal())
           : matches.length;
@@ -58,6 +67,9 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
   Future<BaseResponse<UserDto?>> getContactById(int id) async {
     try {
       final model = _tryDecode(_contactsBox.get(id.toString()));
+      if (model != null && model.isDeleted) {
+        return ErrorResponse<UserDto?>(error: const ContactDeletedException());
+      }
       return SuccessResponse<UserDto?>(data: model?.user);
     } catch (e) {
       return ErrorResponse<UserDto?>(
@@ -82,6 +94,10 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
           continue;
         }
         final existing = _tryDecode(_contactsBox.get(id.toString()));
+        if (existing != null && existing.isDeleted) {
+          // Deleted here: the server copy must not bring it back.
+          continue;
+        }
         if (existing != null && existing.syncStatus != SyncStatus.synced) {
           // Local changes waiting for sync win over the server copy.
           stored.add(existing.user);
@@ -102,14 +118,57 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
     }
   }
 
-  List<UserDto> _readAll() {
-    final users = <UserDto>[];
+  @override
+  Future<BaseResponse<void>> markContactDeleted(int id) async {
+    try {
+      final existing = _tryDecode(_contactsBox.get(id.toString()));
+      if (existing == null) {
+        return ErrorResponse<void>(
+          error: const LocalException(message: 'Contact not found'),
+        );
+      }
+      if (!existing.isDeleted) {
+        await _contactsBox.put(
+          id.toString(),
+          existing
+              .copyWith(isDeleted: true, syncStatus: SyncStatus.pending)
+              .toJsonString(),
+        );
+      }
+      return SuccessResponse<void>(data: null);
+    } catch (e) {
+      return ErrorResponse<void>(
+        error: LocalException(message: 'Failed to delete contact: $e'),
+      );
+    }
+  }
+
+  @override
+  Future<BaseResponse<void>> confirmDeletionSynced(int id) async {
+    try {
+      final existing = _tryDecode(_contactsBox.get(id.toString()));
+      if (existing != null && existing.isDeleted) {
+        await _contactsBox.put(
+          id.toString(),
+          existing.copyWith(syncStatus: SyncStatus.synced).toJsonString(),
+        );
+      }
+      return SuccessResponse<void>(data: null);
+    } catch (e) {
+      return ErrorResponse<void>(
+        error: LocalException(message: 'Failed to update contact: $e'),
+      );
+    }
+  }
+
+  List<ContactLocalModel> _readRecords() {
+    final records = <ContactLocalModel>[];
     for (final raw in _contactsBox.values) {
       final model = _tryDecode(raw);
-      if (model != null) users.add(model.user);
+      if (model != null) records.add(model);
     }
-    users.sort((a, b) => (a.id ?? 0).compareTo(b.id ?? 0));
-    return users;
+    records.sort((a, b) => (a.user.id ?? 0).compareTo(b.user.id ?? 0));
+    return records;
   }
 
   /// A corrupt record must not take the whole list down with it.
