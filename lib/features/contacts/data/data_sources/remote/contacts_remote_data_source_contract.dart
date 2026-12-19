@@ -15,4 +15,6 @@ abstract class ContactsRemoteDataSourceContract {
   });
 
   Future<BaseResponse<UserDto>> getContactById(int id);
+
+  Future<BaseResponse<void>> deleteContact(int id);
 }

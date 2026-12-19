@@ -15,6 +15,13 @@ class LoadMoreContactsEvent extends ContactsEvents {
   LoadMoreContactsEvent({this.isRetry = false});
 }
 
+/// The user deleted this contact on the details screen: drop its row now.
+class ContactDeletedEvent extends ContactsEvents {
+  final int contactId;
+
+  ContactDeletedEvent(this.contactId);
+}
+
 /// Raw text of the search field. Debouncing happens in the view model.
 class SearchQueryChangedEvent extends ContactsEvents {
   final String query;

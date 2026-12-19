@@ -39,6 +39,8 @@ class ContactsViewModel extends Cubit<ContactsStates> {
         await _loadMore(isRetry: event.isRetry);
       case SearchQueryChangedEvent():
         _onQueryChanged(event.query);
+      case ContactDeletedEvent():
+        _onContactDeleted(event.contactId);
     }
   }
 
@@ -105,6 +107,7 @@ class ContactsViewModel extends Cubit<ContactsStates> {
               data: users,
             ),
             hasMore: cachedHasMore,
+            nextSkip: pageSize,
           ),
         );
       } else {
@@ -137,6 +140,7 @@ class ContactsViewModel extends Cubit<ContactsStates> {
             syncFailed: false,
             isNetworkError: false,
             hasMore: _hasMore(remote.data, skip: 0, loaded: users.length),
+            nextSkip: pageSize,
           ),
         );
       case ErrorResponse<GetContactsEntity>():
@@ -155,6 +159,7 @@ class ContactsViewModel extends Cubit<ContactsStates> {
               isRefreshing: false,
               syncFailed: true,
               hasMore: cachedHasMore,
+              nextSkip: pageSize,
             ),
           );
         } else {
@@ -214,6 +219,7 @@ class ContactsViewModel extends Cubit<ContactsStates> {
             isRefreshing: false,
             syncFailed: false,
             hasMore: _hasMore(remote.data, skip: 0, loaded: users.length),
+            nextSkip: pageSize,
           ),
         );
       case ErrorResponse<GetContactsEntity>():
@@ -238,7 +244,7 @@ class ContactsViewModel extends Cubit<ContactsStates> {
 
     final requestId = _requestId;
     final query = state.query;
-    final skip = state.contacts.length;
+    final skip = state.nextSkip;
 
     emit(state.copyWith(isLoadingMore: true, clearLoadMoreError: true));
 
@@ -251,7 +257,10 @@ class ContactsViewModel extends Cubit<ContactsStates> {
 
     switch (remote) {
       case SuccessResponse<GetContactsEntity>():
-        _appendPage(remote.data, skip: skip, syncFailed: false);
+        final added = _appendPage(remote.data, skip: skip, syncFailed: false);
+        // A whole page can be made of contacts deleted on this device; the
+        // list would not grow and nothing would trigger the next page.
+        if (!added && state.hasMore) await _loadMore(isRetry: false);
       case ErrorResponse<GetContactsEntity>():
         // The connection dropped: serve the next page from the device if it
         // has one, otherwise let the user retry from the footer.
@@ -263,7 +272,8 @@ class ContactsViewModel extends Cubit<ContactsStates> {
         if (_isStale(requestId)) return;
         if (local case SuccessResponse<GetContactsEntity>(:final data)) {
           if ((data.users ?? <UserEntity>[]).isNotEmpty) {
-            _appendPage(data, skip: skip, syncFailed: true);
+            final added = _appendPage(data, skip: skip, syncFailed: true);
+            if (!added && state.hasMore) await _loadMore(isRetry: false);
             return;
           }
         }
@@ -276,7 +286,8 @@ class ContactsViewModel extends Cubit<ContactsStates> {
     }
   }
 
-  void _appendPage(
+  /// Returns whether the page added at least one contact to the list.
+  bool _appendPage(
     GetContactsEntity page, {
     required int skip,
     required bool syncFailed,
@@ -287,17 +298,42 @@ class ContactsViewModel extends Cubit<ContactsStates> {
     final newUsers = pageUsers.where(
       (user) => user.id == null || !knownIds.contains(user.id),
     );
+    final added = newUsers.toList();
     emit(
       state.copyWith(
         contactsState: BaseState<List<UserEntity>>(
           isLoading: false,
-          data: [...state.contacts, ...newUsers],
+          data: [...state.contacts, ...added],
         ),
         isLoadingMore: false,
         syncFailed: syncFailed,
         hasMore: _hasMore(page, skip: skip, loaded: pageUsers.length),
+        nextSkip: skip + pageSize,
       ),
     );
+    return added.isNotEmpty;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Deleted on the details screen
+  // ---------------------------------------------------------------------------
+
+  void _onContactDeleted(int contactId) {
+    if (!state.contacts.any((contact) => contact.id == contactId)) return;
+    final remaining = state.contacts
+        .where((contact) => contact.id != contactId)
+        .toList();
+    emit(
+      state.copyWith(
+        contactsState: BaseState<List<UserEntity>>(
+          isLoading: false,
+          data: remaining,
+        ),
+      ),
+    );
+    // Everything shown was deleted but the server has more: fetch them
+    // instead of showing "no contacts".
+    if (remaining.isEmpty && state.hasMore) unawaited(_load());
   }
 
   // ---------------------------------------------------------------------------
@@ -311,10 +347,10 @@ class ContactsViewModel extends Cubit<ContactsStates> {
     required int skip,
     required int loaded,
   }) {
-    // An empty page ends pagination even if the server's total says otherwise.
-    if (loaded == 0) return false;
+    // Pages are always asked for with `pageSize`, and positions count deleted
+    // contacts too, so the window ends at skip + pageSize.
     final total = page.total;
-    if (total != null) return skip + loaded < total;
+    if (total != null) return skip + pageSize < total;
     return loaded >= pageSize;
   }
 

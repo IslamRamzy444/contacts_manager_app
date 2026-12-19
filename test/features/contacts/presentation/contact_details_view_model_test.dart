@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
+import 'package:contacts_manager_app/features/contacts/domain/use_cases/delete_contact_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/domain/use_cases/get_contact_by_id_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contact_details_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contact_details_view_model.dart';
@@ -13,13 +14,17 @@ import '../../../helpers/contact_fixtures.dart';
 
 class MockGetContactByIdUseCase extends Mock implements GetContactByIdUseCase {}
 
+class MockDeleteContactUseCase extends Mock implements DeleteContactUseCase {}
+
 void main() {
   late MockGetContactByIdUseCase getContactById;
+  late MockDeleteContactUseCase deleteContact;
   late ContactDetailsViewModel viewModel;
 
   setUp(() {
     getContactById = MockGetContactByIdUseCase();
-    viewModel = ContactDetailsViewModel(getContactById);
+    deleteContact = MockDeleteContactUseCase();
+    viewModel = ContactDetailsViewModel(getContactById, deleteContact);
   });
 
   tearDown(() => viewModel.close());
@@ -90,5 +95,62 @@ void main() {
 
     expect(viewModel.state.detailsState.data?.id, 4);
     expect(viewModel.state.isNetworkError, isFalse);
+  });
+
+  group('delete', () {
+    Future<void> loadContact() async {
+      when(() => getContactById.call(4)).thenAnswer(
+        (_) async => SuccessResponse<UserEntity>(data: buildUserEntity(4)),
+      );
+      await viewModel.doIntent(LoadContactDetailsEvent(4));
+    }
+
+    test('marks the contact as deleted', () async {
+      await loadContact();
+      when(() => deleteContact.call(4)).thenAnswer(
+        (_) async => SuccessResponse<void>(data: null),
+      );
+
+      await viewModel.doIntent(DeleteContactDetailsEvent());
+
+      expect(viewModel.state.isDeleted, isTrue);
+      expect(viewModel.state.isDeleting, isFalse);
+      verify(() => deleteContact.call(4)).called(1);
+    });
+
+    test('a failure is reported once and the contact stays', () async {
+      await loadContact();
+      when(() => deleteContact.call(4)).thenAnswer(
+        (_) async => ErrorResponse<void>(
+          error: const LocalException(message: 'disk full'),
+        ),
+      );
+
+      await viewModel.doIntent(DeleteContactDetailsEvent());
+
+      expect(viewModel.state.isDeleted, isFalse);
+      expect(viewModel.state.deleteFailureCount, 1);
+      expect(viewModel.state.detailsState.data, isNotNull);
+    });
+
+    test('a double tap deletes only once', () async {
+      await loadContact();
+      final pending = Completer<BaseResponse<void>>();
+      when(() => deleteContact.call(4)).thenAnswer((_) => pending.future);
+
+      final first = viewModel.doIntent(DeleteContactDetailsEvent());
+      final second = viewModel.doIntent(DeleteContactDetailsEvent());
+      pending.complete(SuccessResponse<void>(data: null));
+      await Future.wait([first, second]);
+
+      verify(() => deleteContact.call(4)).called(1);
+      expect(viewModel.state.isDeleted, isTrue);
+    });
+
+    test('does nothing when no contact is loaded', () async {
+      await viewModel.doIntent(DeleteContactDetailsEvent());
+
+      verifyNever(() => deleteContact.call(any()));
+    });
   });
 }

@@ -30,6 +30,10 @@ abstract class AppModule {
   Future<Box<String>> contactsBox() => Hive.openBox<String>(HiveBoxes.contacts);
 
   @preResolve
+  @Named(HiveBoxes.syncQueue)
+  Future<Box<String>> syncQueueBox() => Hive.openBox<String>(HiveBoxes.syncQueue);
+
+  @preResolve
   @Named(HiveBoxes.contactsMeta)
   Future<Box<String>> contactsMetaBox() =>
       Hive.openBox<String>(HiveBoxes.contactsMeta);

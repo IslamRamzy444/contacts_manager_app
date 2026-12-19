@@ -3,11 +3,15 @@ import 'package:contacts_manager_app/core/router/app_routes.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_states.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_view_model.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/view_model/sync_status_events.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/view_model/sync_status_states.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/view_model/sync_status_view_model.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_empty_view.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_error_view.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_list_view.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_search_bar.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_status_bar.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/sync_status_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -53,6 +57,17 @@ class ContactsView extends StatelessWidget {
                 );
               },
             ),
+            BlocBuilder<SyncStatusViewModel, SyncStatusStates>(
+              builder: (context, state) {
+                return SyncStatusBanner(
+                  pendingCount: state.pendingCount,
+                  failedCount: state.failedCount,
+                  onRetry: () => context.read<SyncStatusViewModel>().doIntent(
+                    RetrySyncEvent(),
+                  ),
+                );
+              },
+            ),
             Expanded(
               child: BlocBuilder<ContactsViewModel, ContactsStates>(
                 builder: (context, state) {
@@ -84,12 +99,8 @@ class ContactsView extends StatelessWidget {
                     onRetryLoadMore: () => viewModel.doIntent(
                       LoadMoreContactsEvent(isRetry: true),
                     ),
-                    onContactTap: (contact) {
-                      final id = contact.id;
-                      if (id != null) {
-                        context.push(AppRoutes.contactDetailsPath(id));
-                      }
-                    },
+                    onContactTap: (contact) =>
+                        _openDetails(context, viewModel, contact.id),
                   );
                 },
               ),
@@ -98,5 +109,25 @@ class ContactsView extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The details page pops with the id of the contact when it was deleted
+  /// there; its row is then removed from the list at once.
+  Future<void> _openDetails(
+    BuildContext context,
+    ContactsViewModel viewModel,
+    int? contactId,
+  ) async {
+    if (contactId == null) return;
+    final deletedId = await context.push<int>(
+      AppRoutes.contactDetailsPath(contactId),
+    );
+    if (deletedId == null) return;
+    viewModel.doIntent(ContactDeletedEvent(deletedId));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(UiConstants.contactDeleted)),
+      );
+    }
   }
 }

@@ -1,5 +1,8 @@
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
+import 'package:contacts_manager_app/config/error/app_exception.dart';
+import 'package:contacts_manager_app/core/utils/clock.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/local/contacts_local_data_source_contract.dart';
+import 'package:contacts_manager_app/features/contacts/data/data_sources/local/sync_queue_local_data_source_contract.dart';
 import 'package:contacts_manager_app/features/contacts/data/data_sources/remote/contacts_remote_data_source_contract.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
@@ -12,8 +15,15 @@ import 'package:injectable/injectable.dart';
 class ContactsRepoImpl implements ContactsRepoContract {
   final ContactsRemoteDataSourceContract _remoteDataSource;
   final ContactsLocalDataSourceContract _localDataSource;
+  final SyncQueueLocalDataSourceContract _syncQueue;
+  final Clock _clock;
 
-  ContactsRepoImpl(this._remoteDataSource, this._localDataSource);
+  ContactsRepoImpl(
+    this._remoteDataSource,
+    this._localDataSource,
+    this._syncQueue,
+    this._clock,
+  );
 
   @override
   Future<BaseResponse<GetContactsEntity>> getLocalContacts({
@@ -82,6 +92,11 @@ class ContactsRepoImpl implements ContactsRepoContract {
   @override
   Future<BaseResponse<UserEntity>> getContactById(int id) async {
     final local = await _localDataSource.getContactById(id);
+    if (local case ErrorResponse<UserDto?>(:final error)
+        when error is ContactDeletedException) {
+      // Deleted by the user: never resurrect it from the server.
+      return ErrorResponse<UserEntity>(error: error);
+    }
     if (local case SuccessResponse<UserDto?>(:final data)) {
       if (data != null) {
         return SuccessResponse<UserEntity>(data: data.toEntity());
@@ -103,5 +118,21 @@ class ContactsRepoImpl implements ContactsRepoContract {
         };
         return SuccessResponse<UserEntity>(data: user.toEntity());
     }
+  }
+
+  @override
+  Future<BaseResponse<void>> deleteContact(int id) async {
+    // Queue first: if hiding the contact then fails, the queued operation is
+    // removed again so a still-visible contact is never deleted remotely.
+    final queued = await _syncQueue.enqueueDelete(id, now: _clock.now());
+    if (queued case ErrorResponse<void>(:final error)) {
+      return ErrorResponse<void>(error: error);
+    }
+    final hidden = await _localDataSource.markContactDeleted(id);
+    if (hidden case ErrorResponse<void>(:final error)) {
+      await _syncQueue.removeOperation(id);
+      return ErrorResponse<void>(error: error);
+    }
+    return SuccessResponse<void>(data: null);
   }
 }

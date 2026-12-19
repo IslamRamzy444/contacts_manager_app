@@ -6,6 +6,8 @@ import 'package:contacts_manager_app/features/contacts/domain/use_cases/fetch_co
 import 'package:contacts_manager_app/features/contacts/domain/use_cases/get_local_contacts_use_case.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_events.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_view_model.dart';
+import 'package:contacts_manager_app/core/constants/ui_constants.dart';
+import 'package:contacts_manager_app/features/contacts/presentation/view_model/sync_status_view_model.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/contacts_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -14,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../helpers/contact_fixtures.dart';
+import '../../../helpers/sync_status_test_helpers.dart';
 
 class MockGetLocalContactsUseCase extends Mock
     implements GetLocalContactsUseCase {}
@@ -21,9 +24,13 @@ class MockGetLocalContactsUseCase extends Mock
 class MockFetchContactsUseCase extends Mock implements FetchContactsUseCase {}
 
 void main() {
-  testWidgets('tapping a contact opens its details route with its id', (
-    tester,
-  ) async {
+  late ContactsViewModel viewModel;
+  late SyncStatusViewModel syncViewModel;
+
+  /// Contacts list at `/contacts`; its details route shows a button that
+  /// pops back with [popResult] (what the real details screen does after a
+  /// delete, or null for a plain back).
+  Future<void> pumpApp(WidgetTester tester, {int? popResult}) async {
     final getLocal = MockGetLocalContactsUseCase();
     final fetch = MockFetchContactsUseCase();
     const pageSize = ContactsViewModel.pageSize;
@@ -43,23 +50,37 @@ void main() {
         data: buildPage(users, total: 2),
       ),
     );
-    final viewModel = ContactsViewModel(getLocal, fetch);
+    viewModel = ContactsViewModel(getLocal, fetch);
+    syncViewModel = buildSyncStatusViewModel();
     addTearDown(viewModel.close);
+    addTearDown(syncViewModel.close);
 
     final router = GoRouter(
       initialLocation: AppRoutes.contacts,
       routes: [
         GoRoute(
           path: AppRoutes.contacts,
-          builder: (context, state) => BlocProvider<ContactsViewModel>.value(
-            value: viewModel,
+          builder: (context, state) => MultiBlocProvider(
+            providers: [
+              BlocProvider<ContactsViewModel>.value(value: viewModel),
+              BlocProvider<SyncStatusViewModel>.value(value: syncViewModel),
+            ],
             child: const ContactsView(),
           ),
         ),
         GoRoute(
           path: AppRoutes.contactDetailsPattern,
-          builder: (context, state) =>
-              Scaffold(body: Text('details-${state.pathParameters['id']}')),
+          builder: (context, state) => Scaffold(
+            body: Column(
+              children: [
+                Text('details-${state.pathParameters['id']}'),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(popResult),
+                  child: const Text('leave'),
+                ),
+              ],
+            ),
+          ),
         ),
       ],
     );
@@ -69,10 +90,45 @@ void main() {
     );
     await viewModel.doIntent(LoadContactsEvent());
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('tapping a contact opens its details route with its id', (
+    tester,
+  ) async {
+    await pumpApp(tester);
 
     await tester.tap(find.text('Tap Me'));
     await tester.pumpAndSettle();
 
     expect(find.text('details-5'), findsOneWidget);
+  });
+
+  testWidgets('coming back without deleting leaves the list untouched', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.text('Tap Me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('leave'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tap Me'), findsOneWidget);
+    expect(find.text(UiConstants.contactDeleted), findsNothing);
+  });
+
+  testWidgets('a contact deleted on the details page leaves the list at once', (
+    tester,
+  ) async {
+    await pumpApp(tester, popResult: 5);
+
+    await tester.tap(find.text('Tap Me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('leave'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tap Me'), findsNothing);
+    expect(find.text('Other One'), findsOneWidget);
+    expect(find.text(UiConstants.contactDeleted), findsOneWidget);
   });
 }

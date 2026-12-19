@@ -16,6 +16,11 @@ class ContactsStates {
 
   final bool hasMore;
 
+  /// Server-side position of the next page. It is not the list length: rows
+  /// deleted on this device are gone from the list but still count on the
+  /// server, so using the length would skip or repeat contacts.
+  final int nextSkip;
+
   /// The last sync failed, so the list shows what is saved on the device.
   final bool syncFailed;
 
@@ -31,6 +36,7 @@ class ContactsStates {
     this.isRefreshing = false,
     this.isLoadingMore = false,
     this.hasMore = false,
+    this.nextSkip = 0,
     this.syncFailed = false,
     this.isNetworkError = false,
     this.loadMoreErrorMessage,
@@ -54,6 +60,7 @@ class ContactsStates {
     bool? isRefreshing,
     bool? isLoadingMore,
     bool? hasMore,
+    int? nextSkip,
     bool? syncFailed,
     bool? isNetworkError,
     String? loadMoreErrorMessage,
@@ -65,6 +72,7 @@ class ContactsStates {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
+      nextSkip: nextSkip ?? this.nextSkip,
       syncFailed: syncFailed ?? this.syncFailed,
       isNetworkError: isNetworkError ?? this.isNetworkError,
       loadMoreErrorMessage: clearLoadMoreError

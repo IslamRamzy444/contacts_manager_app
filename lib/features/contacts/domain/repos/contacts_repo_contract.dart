@@ -21,4 +21,8 @@ abstract class ContactsRepoContract {
   /// One contact. Read from the local database first; only a contact that was
   /// never saved on this device is fetched from the server (and then saved).
   Future<BaseResponse<UserEntity>> getContactById(int id);
+
+  /// Optimistic delete: the contact disappears locally at once and the
+  /// deletion is queued for the server. Succeeds even when offline.
+  Future<BaseResponse<void>> deleteContact(int id);
 }
