@@ -55,6 +55,18 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
   }
 
   @override
+  Future<BaseResponse<UserDto?>> getContactById(int id) async {
+    try {
+      final model = _tryDecode(_contactsBox.get(id.toString()));
+      return SuccessResponse<UserDto?>(data: model?.user);
+    } catch (e) {
+      return ErrorResponse<UserDto?>(
+        error: LocalException(message: 'Failed to read contact: $e'),
+      );
+    }
+  }
+
+  @override
   Future<BaseResponse<List<UserDto>>> upsertRemoteContacts(
     List<UserDto> users, {
     int? total,

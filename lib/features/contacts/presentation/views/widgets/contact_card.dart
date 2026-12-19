@@ -6,8 +6,9 @@ import 'package:flutter/material.dart';
 
 class ContactCard extends StatelessWidget {
   final UserEntity contact;
+  final VoidCallback? onTap;
 
-  const ContactCard({super.key, required this.contact});
+  const ContactCard({super.key, required this.contact, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -21,47 +22,57 @@ class ContactCard extends StatelessWidget {
     final email = contact.email?.trim() ?? '';
     final phone = contact.phone?.trim() ?? '';
 
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: 0.04 * width,
-        vertical: 0.015 * height,
+    final borderRadius = BorderRadius.circular(0.04 * width);
+
+    return Material(
+      color: AppColors.surfaceColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: borderRadius,
+        side: const BorderSide(color: AppColors.borderColor),
       ),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceColor,
-        borderRadius: BorderRadius.circular(0.04 * width),
-        border: Border.all(color: AppColors.borderColor),
-      ),
-      child: Row(
-        children: [
-          ContactAvatar(
-            imageUrl: contact.image,
-            initials: contact.initials,
-            size: 0.14 * width,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 0.04 * width,
+            vertical: 0.015 * height,
           ),
-          SizedBox(width: 0.035 * width),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium,
+          child: Row(
+            children: [
+              ContactAvatar(
+                imageUrl: contact.image,
+                initials: contact.initials,
+                size: 0.14 * width,
+              ),
+              SizedBox(width: 0.035 * width),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium,
+                    ),
+                    if (email.isNotEmpty) ...[
+                      SizedBox(height: 0.004 * height),
+                      _ContactInfoRow(
+                        icon: Icons.mail_outline_rounded,
+                        text: email,
+                      ),
+                    ],
+                    if (phone.isNotEmpty) ...[
+                      SizedBox(height: 0.004 * height),
+                      _ContactInfoRow(icon: Icons.phone_outlined, text: phone),
+                    ],
+                  ],
                 ),
-                if (email.isNotEmpty) ...[
-                  SizedBox(height: 0.004 * height),
-                  _ContactInfoRow(icon: Icons.mail_outline_rounded, text: email),
-                ],
-                if (phone.isNotEmpty) ...[
-                  SizedBox(height: 0.004 * height),
-                  _ContactInfoRow(icon: Icons.phone_outlined, text: phone),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

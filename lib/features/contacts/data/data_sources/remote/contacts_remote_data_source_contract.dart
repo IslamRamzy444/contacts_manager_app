@@ -1,5 +1,6 @@
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
+import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 
 abstract class ContactsRemoteDataSourceContract {
   Future<BaseResponse<GetContactsResponse>> getContacts({
@@ -12,4 +13,6 @@ abstract class ContactsRemoteDataSourceContract {
     required int skip,
     required int limit,
   });
+
+  Future<BaseResponse<UserDto>> getContactById(int id);
 }

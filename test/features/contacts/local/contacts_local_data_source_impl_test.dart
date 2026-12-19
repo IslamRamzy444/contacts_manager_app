@@ -160,4 +160,32 @@ void main() {
       expect(page.users!.map((u) => u.id), [1, 2]);
     });
   });
+
+  group('getContactById', () {
+    test('returns the saved contact', () async {
+      await dataSource.upsertRemoteContacts([
+        buildUserDto(7, firstName: 'Saved'),
+      ]);
+
+      final response = await dataSource.getContactById(7);
+
+      expect(response, isA<SuccessResponse<UserDto?>>());
+      expect((response as SuccessResponse<UserDto?>).data?.firstName, 'Saved');
+    });
+
+    test('returns null (not an error) for a contact never saved', () async {
+      final response = await dataSource.getContactById(404);
+
+      expect(response, isA<SuccessResponse<UserDto?>>());
+      expect((response as SuccessResponse<UserDto?>).data, isNull);
+    });
+
+    test('a corrupt record reads as "not saved"', () async {
+      await contactsBox.put('5', 'not json');
+
+      final response = await dataSource.getContactById(5);
+
+      expect((response as SuccessResponse<UserDto?>).data, isNull);
+    });
+  });
 }

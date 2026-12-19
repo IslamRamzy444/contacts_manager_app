@@ -12,6 +12,7 @@ class ContactsListView extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final VoidCallback onLoadMore;
   final VoidCallback onRetryLoadMore;
+  final ValueChanged<UserEntity> onContactTap;
 
   const ContactsListView({
     super.key,
@@ -21,6 +22,7 @@ class ContactsListView extends StatelessWidget {
     required this.onRefresh,
     required this.onLoadMore,
     required this.onRetryLoadMore,
+    required this.onContactTap,
   });
 
   @override
@@ -60,7 +62,11 @@ class ContactsListView extends StatelessWidget {
                 onRetry: onRetryLoadMore,
               );
             }
-            return ContactCard(contact: contacts[index]);
+            final contact = contacts[index];
+            return ContactCard(
+              contact: contact,
+              onTap: () => onContactTap(contact),
+            );
           },
         ),
       ),

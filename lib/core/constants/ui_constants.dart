@@ -7,6 +7,26 @@ abstract class UiConstants {
   static const String unnamedContact = 'Unnamed contact';
   static const String retry = 'Retry';
 
+  // Contact details
+  static const String contactDetailsTitle = 'Contact details';
+  static const String contactSection = 'Contact';
+  static const String personalSection = 'Personal';
+  static const String addressSection = 'Address';
+  static const String workSection = 'Work';
+  static const String emailLabel = 'Email';
+  static const String phoneLabel = 'Phone';
+  static const String ageLabel = 'Age';
+  static const String genderLabel = 'Gender';
+  static const String birthDateLabel = 'Birth date';
+  static const String streetLabel = 'Street';
+  static const String cityLabel = 'City';
+  static const String stateLabel = 'State';
+  static const String postalCodeLabel = 'Postal code';
+  static const String countryLabel = 'Country';
+  static const String companyLabel = 'Company';
+  static const String jobTitleLabel = 'Job title';
+  static const String departmentLabel = 'Department';
+
   // Error / offline
   static const String noConnectionTitle = 'No internet connection';
   static const String noConnectionMessage =

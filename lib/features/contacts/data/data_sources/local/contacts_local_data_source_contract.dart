@@ -14,6 +14,10 @@ abstract class ContactsLocalDataSourceContract {
     String query = '',
   });
 
+  /// The saved contact with this id, or `null` (inside a success) when it has
+  /// never been saved on this device.
+  Future<BaseResponse<UserDto?>> getContactById(int id);
+
   /// Saves contacts received from the server and returns what is now stored
   /// for each of them, in the same order. A contact that has local changes
   /// waiting to be synced is never overwritten: its local version is returned.

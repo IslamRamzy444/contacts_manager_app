@@ -1,5 +1,6 @@
 import 'package:contacts_manager_app/core/api_end_points/api_end_points.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
+import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'package:dio/dio.dart';
 import 'package:injectable/injectable.dart';
 import 'package:retrofit/retrofit.dart';
@@ -24,4 +25,7 @@ abstract class ContactsApiClient {
     @Query('limit') int limit,
     @Query('skip') int skip,
   );
+
+  @GET(ApiEndPoints.userById)
+  Future<UserDto> getContactById(@Path('id') int id);
 }

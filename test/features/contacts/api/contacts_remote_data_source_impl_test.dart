@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/features/contacts/api/api_client/contacts_api_client.dart';
@@ -103,6 +104,30 @@ void main() {
       );
 
       expect(result, isA<ErrorResponse<GetContactsResponse>>());
+    });
+  });
+
+  group('getContactById', () {
+    test('wraps the contact in a SuccessResponse', () async {
+      final user = buildUserDto(3);
+      when(() => apiClient.getContactById(3)).thenAnswer((_) async => user);
+
+      final result = await dataSource.getContactById(3);
+
+      expect(result, isA<SuccessResponse<UserDto>>());
+      expect((result as SuccessResponse<UserDto>).data, user);
+    });
+
+    test('maps a failure to an ErrorResponse', () async {
+      when(
+        () => apiClient.getContactById(3),
+      ).thenAnswer((_) async => throw connectionError());
+
+      final result = await dataSource.getContactById(3);
+
+      expect(result, isA<ErrorResponse<UserDto>>());
+      final error = (result as ErrorResponse<UserDto>).error as RemoteException;
+      expect(error.isNetworkError, isTrue);
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:contacts_manager_app/features/contacts/data/data_sources/remote/
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/get_contacts_entity.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/features/contacts/domain/repos/contacts_repo_contract.dart';
 import 'package:injectable/injectable.dart';
 
@@ -75,6 +76,32 @@ class ContactsRepoImpl implements ContactsRepoContract {
           limit: limit,
         );
         return SuccessResponse<GetContactsEntity>(data: page.toEntity());
+    }
+  }
+
+  @override
+  Future<BaseResponse<UserEntity>> getContactById(int id) async {
+    final local = await _localDataSource.getContactById(id);
+    if (local case SuccessResponse<UserDto?>(:final data)) {
+      if (data != null) {
+        return SuccessResponse<UserEntity>(data: data.toEntity());
+      }
+    }
+    // Not saved on this device (or unreadable): ask the server.
+    final remote = await _remoteDataSource.getContactById(id);
+    switch (remote) {
+      case ErrorResponse<UserDto>():
+        return ErrorResponse<UserEntity>(error: remote.error);
+      case SuccessResponse<UserDto>():
+        final saved = await _localDataSource.upsertRemoteContacts([
+          remote.data,
+        ]);
+        final user = switch (saved) {
+          SuccessResponse<List<UserDto>>(:final data) when data.isNotEmpty =>
+            data.first,
+          _ => remote.data,
+        };
+        return SuccessResponse<UserEntity>(data: user.toEntity());
     }
   }
 }
