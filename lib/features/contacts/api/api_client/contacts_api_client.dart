@@ -1,0 +1,27 @@
+import 'package:contacts_manager_app/core/api_end_points/api_end_points.dart';
+import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
+import 'package:dio/dio.dart';
+import 'package:injectable/injectable.dart';
+import 'package:retrofit/retrofit.dart';
+
+part 'contacts_api_client.g.dart';
+
+@singleton
+@RestApi()
+abstract class ContactsApiClient {
+  @factoryMethod
+  factory ContactsApiClient(Dio dio) = _ContactsApiClient;
+
+  @GET(ApiEndPoints.users)
+  Future<GetContactsResponse> getContacts(
+    @Query('limit') int limit,
+    @Query('skip') int skip,
+  );
+
+  @GET(ApiEndPoints.searchUsers)
+  Future<GetContactsResponse> searchContacts(
+    @Query('q') String query,
+    @Query('limit') int limit,
+    @Query('skip') int skip,
+  );
+}

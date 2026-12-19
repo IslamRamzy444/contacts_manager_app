@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 
 abstract class AppException implements Exception {
@@ -7,16 +9,29 @@ abstract class AppException implements Exception {
 }
 
 class RemoteException extends AppException {
-  const RemoteException({required super.message});
+  /// true when the failure is caused by connectivity (no internet, DNS,
+  /// timeouts) rather than by the server answering with an error.
+  final bool isNetworkError;
+
+  const RemoteException({required super.message, this.isNetworkError = false});
   factory RemoteException.fromDioError(Object e) {
     if (e is DioException) {
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
-          return const RemoteException(message: 'Connection timeout');
+          return const RemoteException(
+            message: 'Connection timeout',
+            isNetworkError: true,
+          );
         case DioExceptionType.receiveTimeout:
-          return const RemoteException(message: 'Receive timeout');
+          return const RemoteException(
+            message: 'Receive timeout',
+            isNetworkError: true,
+          );
         case DioExceptionType.sendTimeout:
-          return const RemoteException(message: 'Send timeout');
+          return const RemoteException(
+            message: 'Send timeout',
+            isNetworkError: true,
+          );
         case DioExceptionType.transformTimeout:
           return const RemoteException(message: 'Transform timeout');
         case DioExceptionType.badCertificate:
@@ -24,9 +39,15 @@ class RemoteException extends AppException {
         case DioExceptionType.cancel:
           return const RemoteException(message: 'Request was canceled');
         case DioExceptionType.connectionError:
-          return RemoteException(message: 'Connection error: ${e.message}');
+          return RemoteException(
+            message: 'Connection error: ${e.message}',
+            isNetworkError: true,
+          );
         case DioExceptionType.unknown:
-          return RemoteException(message: 'Unexpected error: ${e.message}');
+          return RemoteException(
+            message: 'Unexpected error: ${e.message}',
+            isNetworkError: e.error is SocketException,
+          );
         case DioExceptionType.badResponse:
           final data = e.response?.data;
 
