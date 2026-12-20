@@ -24,8 +24,8 @@ class SyncStatusBanner extends StatelessWidget {
     final height = MediaQuery.sizeOf(context).height;
     final hasFailures = failedCount > 0;
     final foreground = hasFailures
-        ? AppColors.errorColor
-        : AppColors.primaryColor;
+        ? AppColors.of(context).errorColor
+        : AppColors.of(context).primaryColor;
 
     return Container(
       width: double.infinity,
@@ -39,8 +39,8 @@ class SyncStatusBanner extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: hasFailures
-            ? AppColors.errorLightColor
-            : AppColors.primaryLightColor,
+            ? AppColors.of(context).errorLightColor
+            : AppColors.of(context).primaryLightColor,
         borderRadius: BorderRadius.circular(0.03 * width),
       ),
       child: Row(

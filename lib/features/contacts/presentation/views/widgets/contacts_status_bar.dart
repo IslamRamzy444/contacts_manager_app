@@ -35,16 +35,16 @@ class ContactsStatusBar extends StatelessWidget {
         vertical: 0.012 * height,
       ),
       decoration: BoxDecoration(
-        color: AppColors.warningLightColor,
+        color: AppColors.of(context).warningLightColor,
         borderRadius: BorderRadius.circular(0.03 * width),
-        border: Border.all(color: AppColors.warningBorderColor),
+        border: Border.all(color: AppColors.of(context).warningBorderColor),
       ),
       child: Row(
         children: [
           Icon(
             Icons.cloud_off_rounded,
             size: 0.05 * width,
-            color: AppColors.warningColor,
+            color: AppColors.of(context).warningColor,
           ),
           SizedBox(width: 0.025 * width),
           Expanded(
@@ -52,7 +52,7 @@ class ContactsStatusBar extends StatelessWidget {
               UiConstants.syncFailedBanner,
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.warningColor),
+              ).textTheme.bodySmall?.copyWith(color: AppColors.of(context).warningColor),
             ),
           ),
         ],

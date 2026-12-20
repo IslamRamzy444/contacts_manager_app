@@ -36,16 +36,16 @@ class ContactsEmptyView extends StatelessWidget {
                   children: [
                     Container(
                       padding: EdgeInsets.all(0.05 * width),
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: AppColors.primaryLightColor,
+                        color: AppColors.of(context).primaryLightColor,
                       ),
                       child: Icon(
                         isSearching
                             ? Icons.search_off_rounded
                             : Icons.people_outline_rounded,
                         size: 0.12 * width,
-                        color: AppColors.primaryColor,
+                        color: AppColors.of(context).primaryColor,
                       ),
                     ),
                     SizedBox(height: 0.03 * height),

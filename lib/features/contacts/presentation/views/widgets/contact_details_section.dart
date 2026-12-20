@@ -32,9 +32,9 @@ class ContactDetailsSection extends StatelessWidget {
           vertical: 0.015 * height,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surfaceColor,
+          color: AppColors.of(context).surfaceColor,
           borderRadius: BorderRadius.circular(0.04 * width),
-          border: Border.all(color: AppColors.borderColor),
+          border: Border.all(color: AppColors.of(context).borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

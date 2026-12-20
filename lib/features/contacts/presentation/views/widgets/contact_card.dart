@@ -25,10 +25,10 @@ class ContactCard extends StatelessWidget {
     final borderRadius = BorderRadius.circular(0.04 * width);
 
     return Material(
-      color: AppColors.surfaceColor,
+      color: AppColors.of(context).surfaceColor,
       shape: RoundedRectangleBorder(
         borderRadius: borderRadius,
-        side: const BorderSide(color: AppColors.borderColor),
+        side: BorderSide(color: AppColors.of(context).borderColor),
       ),
       child: InkWell(
         onTap: onTap,
@@ -90,7 +90,7 @@ class _ContactInfoRow extends StatelessWidget {
 
     return Row(
       children: [
-        Icon(icon, size: 0.04 * width, color: AppColors.textSecondaryColor),
+        Icon(icon, size: 0.04 * width, color: AppColors.of(context).textSecondaryColor),
         SizedBox(width: 0.02 * width),
         Expanded(
           child: Text(

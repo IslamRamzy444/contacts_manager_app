@@ -19,7 +19,7 @@ class ConfirmDeleteDialog extends StatelessWidget {
           child: const Text(UiConstants.cancel),
         ),
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: AppColors.errorColor),
+          style: TextButton.styleFrom(foregroundColor: AppColors.of(context).errorColor),
           onPressed: () => Navigator.of(context).pop(true),
           child: const Text(UiConstants.delete),
         ),
