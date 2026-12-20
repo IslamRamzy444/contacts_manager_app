@@ -50,12 +50,12 @@ class _InitialsAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      color: AppColors.primaryLightColor,
+      color: AppColors.of(context).primaryLightColor,
       child: initials.isEmpty
           ? Icon(
               Icons.person_rounded,
               size: 0.5 * size,
-              color: AppColors.primaryColor,
+              color: AppColors.of(context).primaryColor,
             )
           : Text(
               initials,

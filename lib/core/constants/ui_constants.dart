@@ -80,4 +80,7 @@ abstract class UiConstants {
   static const String contactSaveFailed = 'Could not save contact';
   static const String addContactTooltip = 'Add contact';
   static const String editContactTooltip = 'Edit contact';
+  static const String switchToDark = 'Switch to dark theme';
+  static const String switchToLight = 'Switch to light theme';
+  static const String themeSaveFailed = 'Could not save theme preference';
 }

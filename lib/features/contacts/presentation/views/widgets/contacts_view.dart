@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/core/providers/theme_view_model.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/core/constants/ui_constants.dart';
 import 'package:contacts_manager_app/core/router/app_routes.dart';
@@ -31,6 +32,24 @@ class ContactsView extends StatelessWidget {
     return Scaffold(
       floatingActionButton: FloatingActionButton(tooltip: UiConstants.addContactTooltip, child: const Icon(Icons.add), onPressed: () async { final result = await context.push<UserEntity>(AppRoutes.createContact); if (context.mounted && result != null) viewModel.doIntent(LoadContactsEvent()); }),
       appBar: AppBar(
+        actions: [
+          BlocBuilder<ThemeViewModel, ThemeMode>(
+            builder: (context, mode) => IconButton(
+              tooltip: mode == ThemeMode.dark
+                  ? UiConstants.switchToLight : UiConstants.switchToDark,
+              icon: Icon(mode == ThemeMode.dark
+                  ? Icons.light_mode_outlined : Icons.dark_mode_outlined),
+              onPressed: () async {
+                final saved = await context.read<ThemeViewModel>().toggleTheme();
+                if (!saved && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text(UiConstants.themeSaveFailed),
+                  ));
+                }
+              },
+            ),
+          ),
+        ],
         title: Text(
           UiConstants.contactsTitle,
           style: Theme.of(context).textTheme.titleLarge,

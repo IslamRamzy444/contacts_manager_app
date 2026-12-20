@@ -33,8 +33,8 @@ class ContactsErrorView extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isNetworkError
-                    ? AppColors.primaryLightColor
-                    : AppColors.errorLightColor,
+                    ? AppColors.of(context).primaryLightColor
+                    : AppColors.of(context).errorLightColor,
               ),
               child: Icon(
                 isNetworkError
@@ -42,8 +42,8 @@ class ContactsErrorView extends StatelessWidget {
                     : Icons.error_outline_rounded,
                 size: 0.12 * width,
                 color: isNetworkError
-                    ? AppColors.primaryColor
-                    : AppColors.errorColor,
+                    ? AppColors.of(context).primaryColor
+                    : AppColors.of(context).errorColor,
               ),
             ),
             SizedBox(height: 0.03 * height),

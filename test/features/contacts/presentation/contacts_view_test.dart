@@ -1,3 +1,5 @@
+import 'package:hive/hive.dart';
+import 'package:contacts_manager_app/core/providers/theme_view_model.dart';
 import 'dart:async';
 
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
@@ -25,6 +27,8 @@ class MockGetLocalContactsUseCase extends Mock
     implements GetLocalContactsUseCase {}
 
 class MockFetchContactsUseCase extends Mock implements FetchContactsUseCase {}
+
+class MockThemeSettings extends Mock implements Box<String> {}
 
 void main() {
   late MockGetLocalContactsUseCase getLocal;
@@ -93,6 +97,7 @@ void main() {
         ),
         home: MultiBlocProvider(
           providers: [
+            BlocProvider<ThemeViewModel>(create: (_) => ThemeViewModel(MockThemeSettings())),
             BlocProvider<ContactsViewModel>.value(value: viewModel),
             BlocProvider<SyncStatusViewModel>.value(value: syncViewModel),
           ],

@@ -21,7 +21,7 @@ class ContactDetailRow extends StatelessWidget {
           Icon(
             item.icon,
             size: 0.055 * width,
-            color: AppColors.textSecondaryColor,
+            color: AppColors.of(context).textSecondaryColor,
           ),
           SizedBox(width: 0.035 * width),
           Expanded(
