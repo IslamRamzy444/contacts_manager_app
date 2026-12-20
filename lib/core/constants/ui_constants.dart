@@ -1,5 +1,14 @@
 /// Every user-facing string of the app lives here (no literals in widgets).
 abstract class UiConstants {
+  // Form validation
+  static const String requiredField = 'This field is required.';
+  static const String validEmail = 'Enter a valid email address.';
+  static const String validPhone = 'Enter a valid phone number.';
+  static const String validPassword =
+      'Password must be at least 8 characters and contain letters and numbers.';
+  static const String passwordsMismatch = 'Passwords do not match.';
+  static const String validUserName = 'Enter a valid username.';
+
   // Contacts screen
   static const String contactsTitle = 'Contacts';
   static const String searchHint = 'Search by name or email';
@@ -63,4 +72,12 @@ abstract class UiConstants {
   static const String emptySearchTitle = 'No matches found';
   static String emptySearchMessage(String query) =>
       'Nothing matches "$query". Try a different name or email.';
+  static const String createContactTitle = 'Create contact';
+  static const String editContactTitle = 'Edit contact';
+  static const String firstNameLabel = 'First name';
+  static const String lastNameLabel = 'Last name';
+  static const String saveContact = 'Save contact';
+  static const String contactSaveFailed = 'Could not save contact';
+  static const String addContactTooltip = 'Add contact';
+  static const String editContactTooltip = 'Edit contact';
 }

@@ -1,3 +1,5 @@
+import 'package:contacts_manager_app/features/contacts/local/models/sync_status.dart';
+import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
 import 'dart:math';
 
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
@@ -52,11 +54,20 @@ class SyncRepoImpl implements SyncRepoContract {
       final operation = operations[index];
       if (!operation.isDueAt(now)) continue;
 
-      final response = await _remote.deleteContact(operation.contactId);
+      final response = await _execute(operation);
       final error = response is ErrorResponse<void> ? response.error : null;
+      if (operation.type != SyncOperationType.deleteContact) {
+        final latest = await _queue.getOperations();
+        if (latest is! SuccessResponse<List<SyncOperation>>) return offlineRetryDelay;
+        if (!latest.data.any((op) => op.toJsonString() == operation.toJsonString())) continue;
+      }
 
-      if (error == null || _isAlreadyGone(error)) {
-        await _completeDeletion(operation);
+      if (error == null || (operation.type == SyncOperationType.deleteContact && _isAlreadyGone(error))) {
+        if (operation.type == SyncOperationType.deleteContact) { await _completeDeletion(operation); } else {
+          final result = await _contacts.updateSyncStatus(operation.contactId, SyncStatus.synced);
+          if (result is SuccessResponse<void>) { await _queue.removeOperation(operation.contactId); }
+          else if (result case ErrorResponse<void>(:final error)) { await _recordFailure(operation, error.message); }
+        }
       } else if (error is RemoteException && error.isNetworkError) {
         // The connection dropped mid-sync: keep everything that is left
         // pending (unchanged attempts) and try again later.
@@ -123,6 +134,7 @@ class SyncRepoImpl implements SyncRepoContract {
         clearNextAttempt: gaveUp,
       ),
     );
+    if (gaveUp && operation.type != SyncOperationType.deleteContact) { await _contacts.updateSyncStatus(operation.contactId, SyncStatus.failed); }
   }
 
   Future<Duration?> _timeUntilNextAttempt() async {
@@ -142,5 +154,15 @@ class SyncRepoImpl implements SyncRepoContract {
       if (shortest == null || wait < shortest) shortest = wait;
     }
     return shortest;
+  }
+  Future<BaseResponse<void>> _execute(SyncOperation op) async {
+    if (op.type == SyncOperationType.deleteContact) return _remote.deleteContact(op.contactId);
+    final loaded = await _contacts.getContactById(op.contactId);
+    if (loaded case ErrorResponse<UserDto?>(:final error)) return ErrorResponse<void>(error: error);
+    final user = (loaded as SuccessResponse<UserDto?>).data;
+    if (user == null) return ErrorResponse<void>(error: const LocalException(message: 'Contact not found'));
+    final result = op.type == SyncOperationType.createContact ? await _remote.createContact(user) : await _remote.updateContact(user);
+    if (result case ErrorResponse<UserDto>(:final error)) return ErrorResponse<void>(error: error);
+    return SuccessResponse<void>(data: null);
   }
 }

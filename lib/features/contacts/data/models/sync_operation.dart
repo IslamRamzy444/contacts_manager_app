@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-enum SyncOperationType { deleteContact }
+enum SyncOperationType { deleteContact, createContact, updateContact }
 
 enum SyncOperationStatus { pending, failed }
 

@@ -46,7 +46,7 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
           .map((record) => record.user)
           .toList();
       final total = normalizedQuery.isEmpty
-          ? max(matches.length, _cachedTotal())
+          ? max(matches.length, _cachedTotal() + all.where((r) => (r.user.id ?? 0) < 0).length)
           : matches.length;
       return SuccessResponse<GetContactsResponse>(
         data: GetContactsResponse(
@@ -98,7 +98,7 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
           // Deleted here: the server copy must not bring it back.
           continue;
         }
-        if (existing != null && existing.syncStatus != SyncStatus.synced) {
+        if (existing != null && (existing.syncStatus != SyncStatus.synced || existing.isLocallyModified)) {
           // Local changes waiting for sync win over the server copy.
           stored.add(existing.user);
           continue;
@@ -194,4 +194,38 @@ class ContactsLocalDataSourceImpl implements ContactsLocalDataSourceContract {
     return fullName.contains(normalizedQuery) ||
         email.contains(normalizedQuery);
   }
+  @override
+  Future<BaseResponse<int>> generateLocalId() async {
+    try {
+      var id = min(0, int.tryParse(_metaBox.get('lastLocalId') ?? '') ?? 0) - 1;
+      while (_contactsBox.containsKey('$id')) { id--; }
+      await _metaBox.put('lastLocalId', '$id');
+      return SuccessResponse<int>(data: id);
+    } catch (e) { return ErrorResponse<int>(error: LocalException(message: '$e')); }
+  }
+  @override
+  Future<BaseResponse<void>> saveLocalContact(UserDto user) async {
+    try {
+      if (user.id == null) throw const LocalException(message: 'Missing ID');
+      if (_tryDecode(_contactsBox.get('${user.id}'))?.isDeleted == true) throw const ContactDeletedException();
+      await _contactsBox.put('${user.id}', ContactLocalModel(user: user, syncStatus: SyncStatus.pending, isLocallyModified: true).toJsonString());
+      return SuccessResponse<void>(data: null);
+    } on AppException catch (e) { return ErrorResponse<void>(error: e); }
+    catch (e) { return ErrorResponse<void>(error: LocalException(message: '$e')); }
+  }
+  @override
+  Future<BaseResponse<void>> updateSyncStatus(int id, SyncStatus status) async {
+    try {
+      final record = _tryDecode(_contactsBox.get('$id'));
+      if (record == null) throw const LocalException(message: 'Contact not found');
+      await _contactsBox.put('$id', record.copyWith(syncStatus: status).toJsonString());
+      return SuccessResponse<void>(data: null);
+    } catch (e) { return ErrorResponse<void>(error: LocalException(message: '$e')); }
+  }
+  @override
+  Future<BaseResponse<void>> removeLocalContact(int id) async {
+    try { await _contactsBox.delete('$id'); return SuccessResponse<void>(data: null); }
+    catch (e) { return ErrorResponse<void>(error: LocalException(message: '$e')); }
+  }
+
 }

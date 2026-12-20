@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/features/contacts/domain/entities/contact_input_entity.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/get_contacts_entity.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
@@ -25,4 +26,6 @@ abstract class ContactsRepoContract {
   /// Optimistic delete: the contact disappears locally at once and the
   /// deletion is queued for the server. Succeeds even when offline.
   Future<BaseResponse<void>> deleteContact(int id);
+  Future<BaseResponse<UserEntity>> createContact(ContactInputEntity input);
+  Future<BaseResponse<UserEntity>> updateContact(int id, ContactInputEntity input);
 }

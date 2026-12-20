@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:contacts_manager_app/core/router/app_routes.dart';
 import 'package:contacts_manager_app/core/constants/ui_constants.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/views/widgets/confirm_delete_dialog.dart';
@@ -39,6 +41,14 @@ class ContactDetailsView extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
           actions: [
+            BlocBuilder<ContactDetailsViewModel, ContactDetailsStates>(builder: (context, state) {
+              final contact = state.detailsState.data;
+              if (contact == null) return const SizedBox.shrink();
+              return IconButton(tooltip: UiConstants.editContactTooltip, icon: const Icon(Icons.edit_outlined), onPressed: state.isDeleting ? null : () async {
+                final result = await context.push<UserEntity>(AppRoutes.editContact, extra: contact);
+                if (context.mounted && result != null) context.read<ContactDetailsViewModel>().doIntent(LoadContactDetailsEvent(contactId));
+              });
+            }),
             BlocBuilder<ContactDetailsViewModel, ContactDetailsStates>(
               builder: (context, state) {
                 final contact = state.detailsState.data;
