@@ -37,7 +37,7 @@ class SyncCoordinator {
     _summarySubscription ??= _watchSyncSummary.call().listen((summary) {
       final grew = summary.pendingCount > _knownPendingCount;
       _knownPendingCount = summary.pendingCount;
-      if (grew || (summary.pendingCount > 0 && !_isSyncing && _retryTimer == null)) unawaited(sync());
+      if (grew) unawaited(sync());
     });
   }
 
@@ -50,6 +50,7 @@ class SyncCoordinator {
     }
     _isSyncing = true;
     _retryTimer?.cancel();
+    _retryTimer = null;
     Duration? retryIn;
     try {
       do {

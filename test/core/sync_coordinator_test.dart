@@ -31,7 +31,7 @@ void main() {
 
   setUp(() {
     connectivity = FakeConnectivityService();
-    summaries = StreamController<SyncSummaryEntity>();
+    summaries = StreamController<SyncSummaryEntity>.broadcast();
     syncUseCase = MockSyncPendingChangesUseCase();
     final watch = MockWatchSyncSummaryUseCase();
     when(() => watch.call()).thenAnswer((_) => summaries.stream);
