@@ -1,3 +1,5 @@
+import 'package:contacts_manager_app/features/contacts/data/models/sync_operation.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/contact_input_entity.dart';
 import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
@@ -35,7 +37,7 @@ void main() {
     isNetworkError: true,
   );
 
-  setUpAll(() => registerFallbackValue(<UserDto>[]));
+  setUpAll(() { registerFallbackValue(<UserDto>[]); registerFallbackValue(UserDto()); registerFallbackValue(SyncOperation(contactId: -1, type: SyncOperationType.createContact, createdAt: DateTime(2026))); });
 
   setUp(() {
     remote = MockRemoteDataSource();
@@ -43,6 +45,7 @@ void main() {
     syncQueue = MockSyncQueue();
     clock = FakeClock();
     repo = ContactsRepoImpl(remote, local, syncQueue, clock);
+    when(() => local.getContacts(skip: any(named: 'skip'), limit: any(named: 'limit'), query: any(named: 'query'))).thenAnswer((_) async => SuccessResponse<GetContactsResponse>(data: GetContactsResponse(users: [])));
   });
 
   GetContactsEntity pageOf(BaseResponse<GetContactsEntity> response) {
@@ -50,6 +53,15 @@ void main() {
     return (response as SuccessResponse<GetContactsEntity>).data;
   }
 
+  test('create queues locally without remote access', () async {
+    when(() => local.generateLocalId()).thenAnswer((_) async => SuccessResponse<int>(data: -1));
+    when(() => local.saveLocalContact(any())).thenAnswer((_) async => SuccessResponse<void>(data: null));
+    when(() => syncQueue.saveOperation(any())).thenAnswer((_) async => SuccessResponse<void>(data: null));
+    final result = await repo.createContact(const ContactInputEntity(firstName: 'Ahmed', lastName: '', email: 'a@example.com', phone: '123456789'));
+    expect(result, isA<SuccessResponse<UserEntity>>());
+    verify(() => syncQueue.saveOperation(any())).called(1);
+    verifyZeroInteractions(remote);
+  });
   group('fetchContacts', () {
     test('saves the remote page locally and returns the stored users', () async {
       final remoteUsers = buildUserDtos(1, 2);

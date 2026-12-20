@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:contacts_manager_app/features/contacts/data/models/sync_operation.dart';
+import 'package:contacts_manager_app/features/contacts/domain/entities/contact_input_entity.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/config/error/app_exception.dart';
 import 'package:contacts_manager_app/core/utils/clock.dart';
@@ -79,8 +82,10 @@ class ContactsRepoImpl implements ContactsRepoContract {
           ErrorResponse<List<UserDto>>() => remoteUsers,
         };
 
+        final localPage = skip == 0 ? await _localDataSource.getContacts(skip: 0, limit: limit, query: query) : null;
+        final created = localPage is SuccessResponse<GetContactsResponse> ? (localPage.data.users ?? []).where((u) => (u.id ?? 0) < 0).toList() : <UserDto>[];
         final page = GetContactsResponse(
-          users: users,
+          users: [...created, ...users],
           total: response.total,
           skip: skip,
           limit: limit,
@@ -122,6 +127,11 @@ class ContactsRepoImpl implements ContactsRepoContract {
 
   @override
   Future<BaseResponse<void>> deleteContact(int id) async {
+    if (id < 0) {
+      final removed = await _localDataSource.removeLocalContact(id);
+      if (removed is ErrorResponse<void>) return removed;
+      return _syncQueue.removeOperation(id);
+    }
     // Queue first: if hiding the contact then fails, the queued operation is
     // removed again so a still-visible contact is never deleted remotely.
     final queued = await _syncQueue.enqueueDelete(id, now: _clock.now());
@@ -135,4 +145,30 @@ class ContactsRepoImpl implements ContactsRepoContract {
     }
     return SuccessResponse<void>(data: null);
   }
+  @override
+  Future<BaseResponse<UserEntity>> createContact(ContactInputEntity input) async {
+    final generated = await _localDataSource.generateLocalId();
+    if (generated case ErrorResponse<int>(:final error)) return ErrorResponse<UserEntity>(error: error);
+    final id = (generated as SuccessResponse<int>).data;
+    final user = UserDto(id: id, firstName: input.firstName.trim(), lastName: input.lastName.trim(), email: input.email.trim(), phone: input.phone.trim());
+    final saved = await _localDataSource.saveLocalContact(user);
+    if (saved case ErrorResponse<void>(:final error)) return ErrorResponse<UserEntity>(error: error);
+    final queued = await _syncQueue.saveOperation(SyncOperation(contactId: id, type: SyncOperationType.createContact, createdAt: _clock.now()));
+    if (queued case ErrorResponse<void>(:final error)) { await _localDataSource.removeLocalContact(id); return ErrorResponse<UserEntity>(error: error); }
+    return SuccessResponse<UserEntity>(data: user.toEntity());
+  }
+  @override
+  Future<BaseResponse<UserEntity>> updateContact(int id, ContactInputEntity input) async {
+    final loaded = await _localDataSource.getContactById(id);
+    if (loaded case ErrorResponse<UserDto?>(:final error)) return ErrorResponse<UserEntity>(error: error);
+    final old = (loaded as SuccessResponse<UserDto?>).data;
+    if (old == null) return ErrorResponse<UserEntity>(error: const LocalException(message: 'Contact not found'));
+    final user = UserDto.fromJson(jsonDecode(jsonEncode(old.toJson())) as Map<String, dynamic>)..firstName = input.firstName.trim()..lastName = input.lastName.trim()..email = input.email.trim()..phone = input.phone.trim();
+    final saved = await _localDataSource.saveLocalContact(user);
+    if (saved case ErrorResponse<void>(:final error)) return ErrorResponse<UserEntity>(error: error);
+    final queued = await _syncQueue.saveOperation(SyncOperation(contactId: id, type: id < 0 ? SyncOperationType.createContact : SyncOperationType.updateContact, createdAt: _clock.now()));
+    if (queued case ErrorResponse<void>(:final error)) { await _localDataSource.saveLocalContact(old); return ErrorResponse<UserEntity>(error: error); }
+    return SuccessResponse<UserEntity>(data: user.toEntity());
+  }
+
 }

@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/features/contacts/domain/entities/user_entity.dart';
 import 'package:contacts_manager_app/core/constants/ui_constants.dart';
 import 'package:contacts_manager_app/core/router/app_routes.dart';
 import 'package:contacts_manager_app/features/contacts/presentation/view_model/contacts_events.dart';
@@ -28,6 +29,7 @@ class ContactsView extends StatelessWidget {
     final viewModel = context.read<ContactsViewModel>();
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton(tooltip: UiConstants.addContactTooltip, child: const Icon(Icons.add), onPressed: () async { final result = await context.push<UserEntity>(AppRoutes.createContact); if (context.mounted && result != null) viewModel.doIntent(LoadContactsEvent()); }),
       appBar: AppBar(
         title: Text(
           UiConstants.contactsTitle,
@@ -122,7 +124,7 @@ class ContactsView extends StatelessWidget {
     final deletedId = await context.push<int>(
       AppRoutes.contactDetailsPath(contactId),
     );
-    if (deletedId == null) return;
+    if (deletedId == null) { if (context.mounted) viewModel.doIntent(LoadContactsEvent()); return; }
     viewModel.doIntent(ContactDeletedEvent(deletedId));
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

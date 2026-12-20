@@ -7,4 +7,6 @@ abstract class AppRoutes {
 
   /// Concrete location for one contact, used with `context.push`.
   static String contactDetailsPath(int id) => '$contactDetails/$id';
+  static const String createContact = '/create_contact';
+  static const String editContact = '/edit_contact';
 }

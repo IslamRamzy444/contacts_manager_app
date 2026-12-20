@@ -14,16 +14,19 @@ class ContactLocalModel {
   final UserDto user;
   final SyncStatus syncStatus;
   final bool isDeleted;
+  final bool isLocallyModified;
 
   const ContactLocalModel({
     required this.user,
     this.syncStatus = SyncStatus.synced,
     this.isDeleted = false,
+    this.isLocallyModified = false,
   });
 
-  ContactLocalModel copyWith({SyncStatus? syncStatus, bool? isDeleted}) {
+  ContactLocalModel copyWith({SyncStatus? syncStatus, bool? isDeleted, bool? isLocallyModified}) {
     return ContactLocalModel(
       user: user,
+      isLocallyModified: isLocallyModified ?? this.isLocallyModified,
       syncStatus: syncStatus ?? this.syncStatus,
       isDeleted: isDeleted ?? this.isDeleted,
     );
@@ -34,6 +37,7 @@ class ContactLocalModel {
     return ContactLocalModel(
       user: UserDto.fromJson(map['user'] as Map<String, dynamic>),
       syncStatus: SyncStatus.fromName(map['syncStatus'] as String?),
+      isLocallyModified: map['isLocallyModified'] as bool? ?? false,
       isDeleted: map['isDeleted'] as bool? ?? false,
     );
   }
@@ -42,6 +46,7 @@ class ContactLocalModel {
     return jsonEncode(<String, dynamic>{
       'syncStatus': syncStatus.name,
       'isDeleted': isDeleted,
+      'isLocallyModified': isLocallyModified,
       'user': user.toJson(),
     });
   }

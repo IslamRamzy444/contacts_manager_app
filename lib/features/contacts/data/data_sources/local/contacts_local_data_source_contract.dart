@@ -1,3 +1,4 @@
+import 'package:contacts_manager_app/features/contacts/local/models/sync_status.dart';
 import 'package:contacts_manager_app/config/base_response/base_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/get_contacts_response.dart';
 import 'package:contacts_manager_app/features/contacts/data/models/user_dto.dart';
@@ -42,4 +43,9 @@ abstract class ContactsLocalDataSourceContract {
 
   /// The server has confirmed the deletion of this contact.
   Future<BaseResponse<void>> confirmDeletionSynced(int id);
+  Future<BaseResponse<int>> generateLocalId();
+  Future<BaseResponse<void>> saveLocalContact(UserDto user);
+  Future<BaseResponse<void>> updateSyncStatus(int id, SyncStatus status);
+  Future<BaseResponse<void>> removeLocalContact(int id);
+
 }

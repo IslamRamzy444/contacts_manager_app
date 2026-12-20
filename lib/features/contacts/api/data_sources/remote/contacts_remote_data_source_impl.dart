@@ -62,4 +62,15 @@ class ContactsRemoteDataSourceImpl implements ContactsRemoteDataSourceContract {
       return ErrorResponse<void>(error: RemoteException.fromDioError(e));
     }
   }
+  Map<String, dynamic> _body(UserDto u) => {'firstName': u.firstName, 'lastName': u.lastName, 'email': u.email, 'phone': u.phone};
+  @override
+  Future<BaseResponse<UserDto>> createContact(UserDto user) async {
+    try { return SuccessResponse<UserDto>(data: await _apiClient.createContact(_body(user))); }
+    catch (e) { return ErrorResponse<UserDto>(error: RemoteException.fromDioError(e)); }
+  }
+  @override
+  Future<BaseResponse<UserDto>> updateContact(UserDto user) async {
+    try { return SuccessResponse<UserDto>(data: await _apiClient.updateContact(user.id!, _body(user))); }
+    catch (e) { return ErrorResponse<UserDto>(error: RemoteException.fromDioError(e)); }
+  }
 }

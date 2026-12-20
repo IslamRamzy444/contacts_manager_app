@@ -33,4 +33,8 @@ abstract class ContactsApiClient {
   /// actually remove it, so the answer body is not used.
   @DELETE(ApiEndPoints.userById)
   Future<void> deleteContact(@Path('id') int id);
+  @POST(ApiEndPoints.addUser)
+  Future<UserDto> createContact(@Body() Map<String, dynamic> body);
+  @PATCH(ApiEndPoints.userById)
+  Future<UserDto> updateContact(@Path('id') int id, @Body() Map<String, dynamic> body);
 }

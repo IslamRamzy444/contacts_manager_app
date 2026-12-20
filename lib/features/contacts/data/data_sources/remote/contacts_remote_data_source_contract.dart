@@ -17,4 +17,6 @@ abstract class ContactsRemoteDataSourceContract {
   Future<BaseResponse<UserDto>> getContactById(int id);
 
   Future<BaseResponse<void>> deleteContact(int id);
+  Future<BaseResponse<UserDto>> createContact(UserDto user);
+  Future<BaseResponse<UserDto>> updateContact(UserDto user);
 }
